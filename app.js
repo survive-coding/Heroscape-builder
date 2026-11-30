@@ -107,7 +107,7 @@ function modal(content, actions = [['Cerrar']]) {
       el('div', { class:'row' }, actions.map(([label, fn, cls]) =>
         el('button', { class:cls || '', onclick:() => { m.remove(); fn && fn(); } }, label)))));
   document.body.append(m);
-  m.querySelector('button')?.focus();
+  m.querySelector('button')?.focus({ preventScroll:true });
 }
 function powerItems(text) {
   const p = (text || '').trim() ? text.split('\n\n') : [], items = [];
@@ -119,6 +119,21 @@ function powers(u) {
   const items = powerItems(u.Powers);
   modal([el('h3', {}, u.Name), items.length ? items : el('p', {}, 'Sin poderes especiales.')]);
 }
+/* ---------- Reglas del juego (ventana del botón ?) ---------- */
+// Formato igual que los poderes: "Título\n\nTexto\n\nTítulo\n\nTexto". Las líneas sueltas se separan con \n.
+const RULES = [
+  ['Objetivo', 'Cumple el objetivo del escenario antes que tu rival. Lo más habitual: destruir su ejército.'],
+  ['Tu turno', '1. Elige una de tus cartas de ejército.\n2. Mueve sus figuras (opcional).\n3. Ataca con ellas (opcional).'],
+  ['Movimiento', 'Cada figura avanza hasta su valor de Movimiento.\nSubir cuesta 1 casilla extra por nivel; bajar es gratis.\nCruza figuras amigas, nunca enemigas; no puedes terminar sobre ninguna.\nEntrar en agua obliga a parar.'],
+  ['Trabados', 'Una figura está trabada si tiene un enemigo adyacente.\nSi te alejas de él, ese enemigo tira 1 dado: con una calavera, sufres 1 herida.\nTrabado, solo puedes atacar a quien te traba.'],
+  ['Atacar', 'El objetivo debe estar dentro de tu Alcance y a la vista.\nAlcance 1 = solo casillas adyacentes.\nCada figura ataca una vez por turno.'],
+  ['Dados', 'Atacante: tantos dados como su Ataque.\nDefensor: tantos como su Defensa.\nCada calavera necesita un escudo para anularse; las que sobran son heridas.'],
+  ['Altura', 'La figura cuya base esté en un nivel más alto tira 1 dado extra, atacando o defendiendo.'],
+  ['Vida', 'Una figura cae al acumular tantas heridas como su Vida.\nLas figuras de escuadra suelen tener Vida 1: un golpe y caen.'],
+  ['Poderes', 'Cada unidad tiene poderes propios (botón ?). Si un poder contradice estas reglas, manda el poder.'],
+  ['Armar tu ejército (esta app)', 'Elige tarjetas en Build sin pasarte del presupuesto.\nUn General cuesta 0 si todo tu ejército es de su facción.\nUna unidad confirmada por alguien de tu grupo queda bloqueada.\nAl confirmar, tu ejército ya no se puede cambiar.'],
+].flat().join('\n\n');
+function rules() { modal([el('h3', {}, 'Reglas de Heroscape'), powerItems(RULES)]); }
 const budgetBar = () => {
   const left = budget() - spent();
   return el('div', { class:'bar' }, el('span', {}, 'Presupuesto restante'),
@@ -240,6 +255,7 @@ function render() {
   const view = { build, army, rivals, map }[S.tab]();
   app.replaceChildren(
     el('header', { class:'top' }, el('h1', {}, 'Heroscape'), el('span', {}, S.user),
+      el('button', { class:'help help-top', 'aria-label':'Reglas del juego', onclick:rules }, '?'),
       el('button', { onclick:() => { sessionStorage.removeItem('hs_cred'); location.reload(); } }, 'Salir')),
     el('nav', {}, tabs.map(([k, l]) => el('button', { class:S.tab === k ? 'on' : '', onclick:() => { S.tab = k; render(); scrollTo(0, 0); refresh(); } }, l))),
     el('main', {}, view));

@@ -170,6 +170,7 @@ details .grid{padding:1rem}
 /* ---------- Móvil ---------- */
 .top{display:flex;align-items:center;gap:.6rem;padding:.5rem 1rem}
 .top h1{font-size:1.3rem;flex:1}
+.help-top{--c:14px;min-height:38px;min-width:64px;padding:.1em 1.1em;font-size:1.45rem}
 @media(max-width:700px){
  body{font-size:17px}
  nav{position:fixed;top:auto;bottom:0;left:0;right:0;padding:.4rem .4rem calc(.4rem + env(safe-area-inset-bottom));border-top:3px solid #6b5530;border-bottom:0;gap:.3rem}
