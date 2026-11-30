@@ -13,7 +13,7 @@ window.CONFIG = {
   // Imágenes del mapa (súbelas a /maps)
   maps: ['maps/map1.jpg', 'maps/map2.jpg'],
   // Texto sobre el mapa. Formato: "Título\n\nTexto\n\nOtro título\n\nOtro texto" (vacío = sin recuadro)
-  mapText: 'Reglas del mapa\n\nEscribe aquí las reglas o notas de la partida.',
+  mapText: 'Reglas del mapa\n\nGana el primer jugador en derrotar al ejército de su derecha. Si otro jugador derrota a la última unidad de tu objetivo por tí, también ganas.',
   // Por facción: c = 2 colores del fondo diagonal, icon = emblema (emoji o ruta a imagen),
   // frame = marco decorativo del botón (imagen con el interior transparente; opcional).
   factions: {
