@@ -224,7 +224,7 @@ async function finalize() {
 
 // Fila desplegable con las medias y totales de un ejército (la misma para rivales y para mí)
 function armyRow(name, ids, o = {}) {
-  const tag = o.me && el('small', { style:'color:#b6914a;margin-left:.4rem' }, o.draft ? '(Tú, borrador)' : '(Tú)');
+  const tag = o.me && el('small', { style:'color:#b6914a;margin-left:.4rem' }, o.draft ? '(borrador)' : '');
   const style = o.me ? 'border-left:3px solid #b6914a' : null;
   if (!ids.length) return el('details', { style }, el('summary', {}, el('b', {}, name, tag),
     el('span', {}, o.me ? 'Aún no has elegido unidades' : 'Aún no ha confirmado su ejército')));
