@@ -192,10 +192,97 @@ function build() {
     })));
 }
 
+/* ---------- Prompt de análisis para cualquier IA (se copia aquí y se pega en la IA que prefieras) ---------- */
+const oneLine = t => String(t == null ? '' : t).replace(/\s*\n+\s*/g, ' ').trim();
+// El texto de la pestaña Map solo vale si dice cómo se gana; si no, se asume "último en pie"
+const WIN_RE = /gana|victoria|derrot|destru|elimin|objetivo|[uú]ltim|supervivi|conquist|captur/i;
+function scenario() {
+  const text = (C.mapText || '').trim();
+  return { text, ok:text.length >= 40 && WIN_RE.test(text) };
+}
+function rulesText() {
+  const p = RULES.split('\n\n'), out = [];
+  for (let i = 0; i < p.length; i += 2) out.push(`- ${oneLine(p[i])}: ${oneLine(p[i + 1])}`);
+  return out.join('\n');
+}
+function powersText(u) {
+  const p = (u.Powers || '').trim() ? u.Powers.split('\n\n') : [], out = [];
+  for (let i = 0; i < p.length; i += 2) out.push(oneLine(p[i]) + (p[i + 1] ? ': ' + oneLine(p[i + 1]) : ''));
+  return out.length ? out.join(' | ') : 'sin poderes especiales';
+}
+function armyText(rawIds) {
+  const ids = rawIds.filter(i => S.by[i]), us = ids.map(i => S.by[i]);
+  const facs = [...new Set(us.map(u => u.Faction))];
+  const head = `${ids.length} tarjetas, ${us.reduce((t, u) => t + u.number, 0)} figuras, ${spent(ids)} puntos, ` +
+    (facs.length === 1 ? 'una sola facción (' + facs[0] + ')' : 'facciones: ' + facs.join(', '));
+  const lines = us.map((u, n) => {
+    const c = unitCost(u, ids);
+    return `${n + 1}. ${u.Name} - ${u.Faction}, ${u.number} ${u.number > 1 ? 'figuras' : 'figura'}, coste ${c}${c !== u.Cost ? ' (General gratis; normalmente ' + u.Cost + ')' : ''}. ` +
+      `${[u['Unit Type'], u.Class, u.Species, u.Personality, `${u.Size} ${u.Height}`].filter(Boolean).join(', ')}. ` +
+      `Vida ${u.Life}, Movimiento ${u.Move}, Alcance ${u.Range}, Ataque ${u.Attack}, Defensa ${u.Defense}. Poderes: ${powersText(u)}`;
+  });
+  return head + '\n' + lines.join('\n');
+}
+function analysisPrompt() {
+  const sc = scenario(), mates = S.players.filter(p => p.group === S.group && p.name !== S.user);
+  const rivalsTxt = mates.map(p => {
+    const ids = ((S.rivals[p.name] || {}).ids || []).filter(i => S.by[i]);
+    return `--- ${p.name} ---\n` + (ids.length ? armyText(ids) : 'Aún no ha confirmado su ejército (no se puede analizar).');
+  }).join('\n\n');
+  const maps = (C.maps || []).length ? `\nHay ${C.maps.length} imagen(es) de mapa que no se incluyen aquí (${C.maps.join(', ')}). Si tu IA admite imágenes, adjúntalas y úsalas; si no, ignora el terreno.\n` : '';
+  const mode = sc.ok
+    ? 'MODO DE JUEGO: el definido en el texto del escenario. Si en algún punto no queda claro cómo se gana o contra quién se juega, asume ÚLTIMO EN PIE.'
+    : 'MODO DE JUEGO: ÚLTIMO EN PIE (asumido, porque el escenario no define con claridad cómo se gana). Todos contra todos, sin vecinos ni objetivo asignado; gana el último jugador que conserve alguna figura en el campo.';
+  return `Eres un analista táctico experto en Heroscape. Usa SOLO los datos de este mensaje: no tienes acceso a internet ni a archivos. Si recurres a conocimiento externo o a cálculos de probabilidad, dilo y distingue entre dato y estimación. Si alguna carta o poder es ambiguo, señálalo en vez de suponerlo. Responde en español, de forma concisa (listas o tablas cortas).
+
+== REGLAS GENERALES ==
+${rulesText()}
+- Dado de combate (salvo que el escenario diga otra cosa): 6 caras, 3 calaveras, 2 escudos y 1 en blanco. Algunos poderes usan un dado de 20 caras.
+- Algunos poderes aparecen solo con su nombre (p. ej. Vuelo): su texto completo no está en los datos.
+
+== ESCENARIO Y MAPA ==
+${sc.text ? sc.text : '(El escenario no tiene reglas escritas.)'}
+${maps}
+${mode}
+
+== MI EJÉRCITO (${S.user}, presupuesto ${S.budget}, ${S.done ? 'confirmado' : 'BORRADOR: aún sin confirmar'}) ==
+${armyText(S.ids)}
+
+== EJÉRCITOS RIVALES ==
+${rivalsTxt || '(No hay más jugadores en mi grupo.)'}
+
+== TAREA ==
+1. Sinergias y puntos débiles de cada ejército (incluido el mío), según sus poderes.
+2. Ventajas y desventajas de mi ejército frente a cada rival, considerando dados, alcance, línea de visión, trabado, altura, ataques de área o especiales y la regla de una carta por turno.
+3. Estrategia según el MODO DE JUEGO:
+   - Último en pie: qué rival es mayor amenaza para mí, orden de objetivos, cuándo dejar que otros se desgasten, qué unidades van delante y cuáles detrás.
+   - Si el escenario asigna objetivos concretos (por ejemplo derrotar a un jugador determinado): para cada rival, qué unidades mías defienden y cuáles atacan. Si no se indica dónde se sitúa cada jugador, analiza cada combinación posible.
+4. Cierra con los 3 consejos más importantes para mí.`;
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* se prueba el método antiguo */ }
+  try {
+    const a = el('textarea', { style:'position:fixed;top:0;left:0;opacity:0' }); a.value = t;
+    document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok;
+  } catch (e) { return false; }
+}
+async function copyAnalysis() {
+  const text = analysisPrompt(), pending = !S.players.some(p => p.group === S.group && p.name !== S.user && ((S.rivals[p.name] || {}).ids || []).length);
+  const ok = await copyText(text);
+  const box = el('textarea', { readonly:true, 'aria-label':'Prompt de análisis', style:'width:100%;height:11rem;box-sizing:border-box;font:12px/1.4 monospace;background:#0e0c0a;color:#f1e8d8;border:1px solid #6b5a3a;border-radius:.4rem;padding:.5rem' });
+  box.value = text;
+  modal(el('div', {}, el('h3', {}, 'Prompt de análisis'),
+    el('p', {}, ok ? '✓ Copiado. Pégalo en la IA que prefieras (ChatGPT, Gemini, Claude, etc.).' : 'No se pudo copiar solo: selecciona el texto de abajo, cópialo y pégalo en tu IA.'),
+    pending && el('p', { class:'note' }, 'Ningún rival ha confirmado su ejército todavía: el análisis solo cubrirá el tuyo.'),
+    box));
+}
+
 function army() {
   if (!S.ids.length) return el('section', {}, budgetBar(), el('p', { class:'note' }, 'Aún no has elegido unidades. Ve a Build y pulsa + en las que quieras.'));
   return el('section', {}, budgetBar(),
     el('div', { class:'grid' }, S.ids.map(id => card(S.by[id], { num:true, cost:unitCost(S.by[id], S.ids), ...(S.done ? {} : { del:() => { S.ids = S.ids.filter(i => i !== id); saveDraft(); render(); } }) }))),
+    el('div', { style:'margin-top:1rem' }, el('button', { onclick:copyAnalysis }, 'Copiar prompt para analizar con una IA'),
+      el('p', { class:'note' }, 'Incluye tu ejército, los de tus rivales y las reglas de la pestaña Map. Pégalo en cualquier IA.')),
     S.done ? el('p', { class:'note', style:'margin-top:1rem' }, 'Tu ejército está confirmado y ya no se puede modificar.')
            : el('button', { class:'confirm', disabled:S.busy, onclick:confirmArmy }, S.busy ? 'Confirmando…' : 'Confirmar'));
 }
@@ -224,7 +311,7 @@ async function finalize() {
 
 // Fila desplegable con las medias y totales de un ejército (la misma para rivales y para mí)
 function armyRow(name, ids, o = {}) {
-  const tag = o.me && el('small', { style:'color:#b6914a;margin-left:.4rem' }, o.draft ? '(borrador)' : '');
+  const tag = o.me && el('small', { style:'color:#b6914a;margin-left:.4rem' }, o.draft ? '(Tú, borrador)' : '(Tú)');
   const style = o.me ? 'border-left:3px solid #b6914a' : null;
   if (!ids.length) return el('details', { style }, el('summary', {}, el('b', {}, name, tag),
     el('span', {}, o.me ? 'Aún no has elegido unidades' : 'Aún no ha confirmado su ejército')));
